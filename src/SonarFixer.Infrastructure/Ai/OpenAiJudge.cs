@@ -1,15 +1,17 @@
 using FluentResults;
+using Microsoft.Extensions.Logging;
 using OpenAI.Chat;
 using SonarFixer.Application.Abstractions;
 using SonarFixer.Domain;
 
 namespace SonarFixer.Infrastructure.Ai;
 
-public sealed class OpenAiJudge(ChatClient chatClient) : IAiJudge
+public sealed class OpenAiJudge(ChatClient chatClient, ILogger<OpenAiJudge> logger) : IAiJudge
 {
     public async Task<Result<JudgeVerdict>> EvaluateAsync(
         VulnerabilityIssue issue, string originalContent, string fixedContent, CancellationToken ct = default)
     {
+        logger.LogInformation("Judging fix for {RuleKey} in {ComponentPath}", issue.RuleKey, issue.ComponentPath);
         var diff = UnifiedDiffFormatter.Format(originalContent, fixedContent);
 
         var prompt = $"""
@@ -30,10 +32,14 @@ public sealed class OpenAiJudge(ChatClient chatClient) : IAiJudge
         try
         {
             var completion = await chatClient.CompleteChatAsync([new UserChatMessage(prompt)], cancellationToken: ct);
-            return Result.Ok(ParseVerdict(completion.Value.Content[0].Text));
+            var verdict = ParseVerdict(completion.Value.Content[0].Text);
+            logger.LogInformation(
+                "Judge verdict for {RuleKey}: {Passed} - {Reason}", issue.RuleKey, verdict.Passed, verdict.Reasoning);
+            return Result.Ok(verdict);
         }
         catch (Exception ex)
         {
+            logger.LogWarning(ex, "AI judge evaluation failed for {RuleKey}", issue.RuleKey);
             return Result.Fail(new Error($"AI judge evaluation failed: {ex.Message}"));
         }
     }

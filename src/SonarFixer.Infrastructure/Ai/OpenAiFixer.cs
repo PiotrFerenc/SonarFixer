@@ -1,15 +1,19 @@
 using FluentResults;
+using Microsoft.Extensions.Logging;
 using OpenAI.Chat;
 using SonarFixer.Application.Abstractions;
 using SonarFixer.Domain;
 
 namespace SonarFixer.Infrastructure.Ai;
 
-public sealed class OpenAiFixer(ChatClient chatClient) : IAiFixer
+public sealed class OpenAiFixer(ChatClient chatClient, ILogger<OpenAiFixer> logger) : IAiFixer
 {
     public async Task<Result<string>> GenerateFixAsync(
         VulnerabilityIssue issue, string originalFileContent, CancellationToken ct = default)
     {
+        logger.LogInformation(
+            "Generating fix for {RuleKey} in {ComponentPath}:{Line}", issue.RuleKey, issue.ComponentPath, issue.Line);
+
         var prompt = $"""
             Jesteś ekspertem C#/.NET naprawiającym podatności zgłoszone przez SonarQube.
 
@@ -31,6 +35,7 @@ public sealed class OpenAiFixer(ChatClient chatClient) : IAiFixer
         }
         catch (Exception ex)
         {
+            logger.LogWarning(ex, "AI fix generation failed for {RuleKey} in {ComponentPath}", issue.RuleKey, issue.ComponentPath);
             return Result.Fail(new Error($"AI fix generation failed: {ex.Message}"));
         }
     }

@@ -27,12 +27,14 @@ public static class DependencyInjection
         services.AddRefitClient<ISonarQubeApi>()
             .ConfigureHttpClient((sp, c) =>
                 c.BaseAddress = new Uri(sp.GetRequiredService<IOptions<SonarFixerOptions>>().Value.SonarUrl))
-            .AddHttpMessageHandler<SonarAuthHandler>();
+            .AddHttpMessageHandler<SonarAuthHandler>()
+            .AddStandardResilienceHandler();
 
         services.AddRefitClient<IGitLabApi>()
             .ConfigureHttpClient((sp, c) =>
                 c.BaseAddress = new Uri(sp.GetRequiredService<IOptions<SonarFixerOptions>>().Value.GitLabBaseUrl))
-            .AddHttpMessageHandler<GitLabAuthHandler>();
+            .AddHttpMessageHandler<GitLabAuthHandler>()
+            .AddStandardResilienceHandler();
 
         services.AddSingleton(sp =>
         {

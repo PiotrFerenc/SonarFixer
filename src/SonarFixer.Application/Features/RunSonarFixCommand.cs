@@ -1,6 +1,7 @@
 using System.Text;
 using FluentResults;
 using Mediator;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SonarFixer.Application.Abstractions;
 using SonarFixer.Application.Configuration;
@@ -15,7 +16,8 @@ public sealed class RunSonarFixHandler(
     ISonarQubeClient sonarQubeClient,
     IGitService gitService,
     IGitLabClient gitLabClient,
-    IOptions<SonarFixerOptions> options) : IRequestHandler<RunSonarFixCommand, Result<RunReport>>
+    IOptions<SonarFixerOptions> options,
+    ILogger<RunSonarFixHandler> logger) : IRequestHandler<RunSonarFixCommand, Result<RunReport>>
 {
     public async ValueTask<Result<RunReport>> Handle(RunSonarFixCommand request, CancellationToken cancellationToken)
     {
@@ -31,14 +33,21 @@ public sealed class RunSonarFixHandler(
         if (issuesResult.IsFailed)
             return Result.Fail(issuesResult.Errors);
 
-        foreach (var group in issuesResult.Value.GroupBy(i => i.RuleKey))
+        var groups = issuesResult.Value.GroupBy(i => i.RuleKey).ToList();
+        logger.LogInformation("Processing {RuleCount} rule groups from {IssueCount} vulnerabilities",
+            groups.Count, issuesResult.Value.Count);
+
+        foreach (var group in groups)
         {
             var ruleKey = group.Key;
             var branchName = $"sonarfix/{ruleKey}";
 
             var branchResult = gitService.CreateBranch(workDir, branchName, opts.TargetBranch);
             if (branchResult.IsFailed)
+            {
+                logger.LogWarning("Skipping rule {RuleKey}: branch creation failed", ruleKey);
                 continue;
+            }
 
             foreach (var issue in group)
             {
@@ -48,11 +57,17 @@ public sealed class RunSonarFixHandler(
 
             var applied = report.AppliedForRule(ruleKey).ToList();
             if (applied.Count == 0)
+            {
+                logger.LogInformation("No fixes applied for rule {RuleKey}, skipping push/MR", ruleKey);
                 continue;
+            }
 
             var pushResult = await gitService.PushAsync(workDir, branchName, cancellationToken);
             if (pushResult.IsFailed)
+            {
+                logger.LogWarning("Skipping MR for rule {RuleKey}: push failed", ruleKey);
                 continue;
+            }
 
             var reverted = report.RevertedForRule(ruleKey).ToList();
             await gitLabClient.CreateMergeRequestAsync(
@@ -62,6 +77,10 @@ public sealed class RunSonarFixHandler(
                 BuildMrDescription(applied, reverted),
                 cancellationToken);
         }
+
+        logger.LogInformation("Run finished: {Applied} applied, {Reverted} reverted",
+            report.Attempts.Count(a => a.Outcome == FixOutcome.Applied),
+            report.Attempts.Count(a => a.Outcome != FixOutcome.Applied));
 
         return Result.Ok(report);
     }

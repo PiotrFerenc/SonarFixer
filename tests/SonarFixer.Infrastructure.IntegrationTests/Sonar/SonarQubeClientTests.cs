@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Refit;
 using SonarFixer.Domain;
 using SonarFixer.Infrastructure.Sonar;
@@ -36,7 +37,7 @@ public sealed class SonarQubeClientTests : IDisposable
                     """));
 
         var api = RestService.For<ISonarQubeApi>(_server.Url!);
-        var client = new SonarQubeClient(api);
+        var client = new SonarQubeClient(api, NullLogger<SonarQubeClient>.Instance);
 
         var result = await client.GetVulnerabilitiesAsync("my-project");
 

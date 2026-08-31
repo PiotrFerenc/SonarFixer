@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using FluentResults;
+using Microsoft.Extensions.Logging;
 using SonarFixer.Application.Abstractions;
 
 namespace SonarFixer.Infrastructure.Build;
 
-public sealed class BuildRunner : IBuildRunner
+public sealed class BuildRunner(ILogger<BuildRunner> logger) : IBuildRunner
 {
     public Task<Result> BuildAsync(string workDir, CancellationToken ct = default) =>
         RunDotnetAsync(workDir, "build", ct);
@@ -12,8 +13,10 @@ public sealed class BuildRunner : IBuildRunner
     public Task<Result> TestAsync(string workDir, CancellationToken ct = default) =>
         RunDotnetAsync(workDir, "test", ct);
 
-    private static async Task<Result> RunDotnetAsync(string workDir, string arguments, CancellationToken ct)
+    private async Task<Result> RunDotnetAsync(string workDir, string arguments, CancellationToken ct)
     {
+        logger.LogInformation("Running 'dotnet {Arguments}' in {WorkDir}", arguments, workDir);
+
         var psi = new ProcessStartInfo("dotnet", arguments)
         {
             WorkingDirectory = workDir,
@@ -32,9 +35,13 @@ public sealed class BuildRunner : IBuildRunner
         var stdErr = await stdErrTask;
 
         if (process.ExitCode == 0)
+        {
+            logger.LogInformation("'dotnet {Arguments}' succeeded", arguments);
             return Result.Ok();
+        }
 
         var detail = stdErr.Length > 0 ? stdErr : stdOut;
+        logger.LogWarning("'dotnet {Arguments}' failed (exit {ExitCode}): {Detail}", arguments, process.ExitCode, detail);
         return Result.Fail(new Error($"dotnet {arguments} failed (exit {process.ExitCode}): {detail}"));
     }
 }

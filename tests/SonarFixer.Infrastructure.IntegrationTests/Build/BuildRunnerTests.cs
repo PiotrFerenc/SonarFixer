@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using SonarFixer.Infrastructure.Build;
 
 namespace SonarFixer.Infrastructure.IntegrationTests.Build;
@@ -18,7 +19,7 @@ public sealed class BuildRunnerTests
     [Fact]
     public async Task BuildAsync_OnValidProject_Succeeds()
     {
-        var result = await new BuildRunner().BuildAsync(FixtureDir);
+        var result = await new BuildRunner(NullLogger<BuildRunner>.Instance).BuildAsync(FixtureDir);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -26,7 +27,7 @@ public sealed class BuildRunnerTests
     [Fact]
     public async Task TestAsync_OnValidProject_Succeeds()
     {
-        var result = await new BuildRunner().TestAsync(FixtureDir);
+        var result = await new BuildRunner(NullLogger<BuildRunner>.Instance).TestAsync(FixtureDir);
 
         result.IsSuccess.Should().BeTrue();
     }

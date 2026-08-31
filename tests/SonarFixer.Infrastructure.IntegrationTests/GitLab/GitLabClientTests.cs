@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Refit;
 using SonarFixer.Application.Configuration;
@@ -32,7 +33,7 @@ public sealed class GitLabClientTests : IDisposable
             GitLabProjectId = "42",
             RepoUrl = "https://gitlab.example.com/group/repo.git"
         });
-        var client = new GitLabClient(api, options);
+        var client = new GitLabClient(api, options, NullLogger<GitLabClient>.Instance);
 
         var result = await client.CreateMergeRequestAsync("sonarfix/rule", "main", "title", "description");
 

@@ -9,8 +9,9 @@ public sealed class SonarFixerOptions
     [Required(AllowEmptyStrings = false)]
     public required string SonarUrl { get; init; }
 
+    // ponytail: set (not init) so Program.cs can override from --sonar-project
     [Required(AllowEmptyStrings = false)]
-    public required string SonarProjectKey { get; init; }
+    public required string SonarProjectKey { get; set; }
 
     [Required(AllowEmptyStrings = false)]
     public required string GitLabBaseUrl { get; init; }
@@ -21,8 +22,11 @@ public sealed class SonarFixerOptions
     [Required(AllowEmptyStrings = false)]
     public required string RepoUrl { get; init; }
 
-    public string TargetBranch { get; init; } = "main";
+    // ponytail: set (not init) so Program.cs can override from --branch
+    public string TargetBranch { get; set; } = "main";
     public string OpenAiModel { get; init; } = "gpt-5";
+
+    public bool DeleteWorkDirAfterRun { get; init; } = false;
 
     // ponytail: read from env vars in Program.cs PostConfigure, not from appsettings.json (secrets stay out of git)
     [Required(AllowEmptyStrings = false)]
