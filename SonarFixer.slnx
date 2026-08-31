@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SonarFixer.Application/SonarFixer.Application.csproj" />
+    <Project Path="src/SonarFixer.Cli/SonarFixer.Cli.csproj" />
+    <Project Path="src/SonarFixer.Domain/SonarFixer.Domain.csproj" />
+    <Project Path="src/SonarFixer.Infrastructure/SonarFixer.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SonarFixer.Application.UnitTests/SonarFixer.Application.UnitTests.csproj" />
+    <Project Path="tests/SonarFixer.Infrastructure.IntegrationTests/SonarFixer.Infrastructure.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
